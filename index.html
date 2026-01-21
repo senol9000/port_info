@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Trabzon Port – Anchorage Areas</title>
+
+  <!-- Leaflet -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    :root{
+      --bg:#0b1020;
+      --panel:#111936;
+      --muted:#a8b3cf;
+      --text:#e9eeff;
+      --border:rgba(255,255,255,.12);
+      --accent:#6aa8ff;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "DejaVu Sans", Arial, sans-serif;
+      background: radial-gradient(1200px 700px at 20% 0%, #15204a 0%, var(--bg) 60%);
+      color:var(--text);
+    }
+    header{
+      max-width:1200px;
+      margin:0 auto;
+      padding:14px 14px 10px;
+      display:flex;
+      gap:12px;
+      align-items:flex-start;
+      justify-content:space-between;
+      flex-wrap:wrap;
+    }
+    h1{margin:0 0 6px; font-size:20px;}
+    .sub{margin:0; color:var(--muted); font-size:13px; max-width:90ch;}
+    .controls{display:flex; gap:10px; align-items:center; flex-wrap:wrap;}
+    select, button{
+      background:rgba(0,0,0,.25);
+      border:1px solid var(--border);
+      color:var(--text);
+      padding:10px 12px;
+      border-radius:10px;
+      font-weight:700;
+      cursor:pointer;
+    }
+    button:hover{border-color:rgba(255,255,255,.22);}
+    main{
+      max-width:1200px;
+      margin:0 auto;
+      padding:0 14px 18px;
+      display:grid;
+      grid-template-columns: 1fr;
+      gap:12px;
+    }
+    @media(min-width: 980px){
+      main{ grid-template-columns: 1.2fr .8fr; }
+    }
+    #map{
+      height: 70vh;
+      min-height: 460px;
+      border-radius:14px;
+      border:1px solid var(--border);
+      overflow:hidden;
+      box-shadow: 0 12px 40px rgba(0,0,0,.25);
+      background:#0b1020;
+    }
+    .panel{
+      background:linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.03));
+      border:1px solid var(--border);
+      border-radius:14px;
+      padding:14px;
+      box-shadow: 0 12px 40px rgba(0,0,0,.25);
+    }
+    .panel h2{margin:0 0 10px; font-size:16px;}
+    .muted{color:var(--muted);}
+    .small{font-size:13px;}
+    .list{display:flex; flex-direction:column; gap:10px; margin-top:10px;}
+    .item{
+      padding:10px;
+      border:1px solid var(--border);
+      border-radius:12px;
+      background:rgba(255,255,255,.03);
+    }
+    .itemTop{display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;}
+    .pill{
+      display:inline-block;
+      font-size:12px;
+      padding:4px 8px;
+      border-radius:999px;
+      border:1px solid var(--border);
+      background:rgba(255,255,255,.04);
+      color:var(--muted);
+      margin-left:6px;
+    }
+    .btnlink{
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+      padding:8px 10px;
+      border-radius:10px;
+      border:1px solid var(--border);
+      background:rgba(255,255,255,.04);
+      color:var(--text);
+      text-decoration:none;
+      font-weight:800;
+      font-size:13px;
+      cursor:pointer;
+    }
+    .btnlink:hover{border-color:rgba(255,255,255,.22);}
+    .hr{height:1px; background:var(--border); margin:12px 0;}
+    code{
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      font-size:12px;
+      background: rgba(0,0,0,.25);
+      border:1px solid var(--border);
+      padding:2px 6px;
+      border-radius:8px;
+      color:#dce6ff;
+    }
+    footer{
+      max-width:1200px;
+      margin:0 auto;
+      padding:0 14px 22px;
+      color:var(--muted);
+      font-size:12px;
+    }
+    footer a{color:var(--accent); text-decoration:none;}
+  </style>
+</head>
+
+<body>
+<header>
+  <div>
+    <h1 id="t_title"></h1>
+    <p class="sub" id="t_sub"></p>
+  </div>
+
+  <div class="controls">
+    <label class="muted small" for="langSel" id="t_langLabel"></label>
+    <select id="langSel">
+      <option value="tr">TR</option>
+      <option value="en" selected>EN</option>
+      <option value="ru">RU</option>
+    </select>
+
+    <button id="fitAllBtn"></button>
+  </div>
+</header>
+
+<main>
+  <div id="map"></div>
+
+  <aside class="panel">
+    <h2 id="t_panelTitle"></h2>
+    <div class="muted small" id="t_panelNote"></div>
+
+    <div class="hr"></div>
+    <div class="list" id="list"></div>
+
+    <div class="hr"></div>
+    <div class="muted small" id="t_tip"></div>
+  </aside>
+</main>
+
+<footer>
+  <div id="t_footer_text"></div>
+  <div style="margin-top:6px;">
+    <b id="t_contact_label"></b>:
+    <a href="mailto:trabzon.liman@uab.gov.tr">trabzon.liman@uab.gov.tr</a>
+  </div>
+</footer>
+
+<script>
+  // Default language
+  let lang = "en";
+
+  // --- DATA (decimal degrees) ---
+  // Pilot boarding point (from image): 41°00'42"N, 39°45'36"E
+  const pilot = { lat: 41.0116667, lon: 39.7600000, dms: `41° 00' 42" N – 039° 45' 36" E` };
+
+  // Port administrative boundary points (from image)
+  // a) Yanbolu Deresi: 40°57'42"N, 40°00'00"E
+  // b) Işıklı Burnu : 41°06'30"N, 39°25'00"E
+  const adminA = { lat: 40.9616667, lon: 40.0000000, dms: `40° 57' 42" N – 040° 00' 00" E` };
+  const adminB = { lat: 41.1083333, lon: 39.4166667, dms: `41° 06' 30" N – 039° 25' 00" E` };
+
+  // Anchorage areas (polygons) based on the official corner coordinates (from image)
+  const areas = [
+    {
+      id: "A1",
+      nameKey: "area1",
+      corners: [
+        { lat:41.0300000, lon:39.6966667, dms:`41° 01' 48" N – 039° 41' 48" E` },
+        { lat:41.0316667, lon:39.7300000, dms:`41° 01' 54" N – 039° 43' 48" E` },
+        { lat:41.0183333, lon:39.7300000, dms:`41° 01' 06" N – 039° 43' 48" E` },
+        { lat:41.0150000, lon:39.6833333, dms:`41° 00' 54" N – 039° 41' 00" E` }
+      ]
+    },
+    {
+      id: "A2",
+      nameKey: "area2",
+      corners: [
+        { lat:41.0433333, lon:39.6233333, dms:`41° 02' 36" N – 039° 37' 24" E` },
+        { lat:41.0333333, lon:39.6433333, dms:`41° 02' 00" N – 039° 38' 36" E` },
+        { lat:41.0166667, lon:39.6366667, dms:`41° 01' 00" N – 039° 38' 12" E` },
+        { lat:41.0266667, lon:39.6166667, dms:`41° 01' 36" N – 039° 37' 00" E` }
+      ]
+    },
+    {
+      id: "A3",
+      nameKey: "area3",
+      corners: [
+        { lat:41.0683333, lon:39.5666667, dms:`41° 04' 06" N – 039° 34' 00" E` },
+        { lat:41.0500000, lon:39.6000000, dms:`41° 03' 00" N – 039° 36' 00" E` },
+        { lat:41.0350000, lon:39.6000000, dms:`41° 02' 06" N – 039° 36' 00" E` },
+        { lat:41.0516667, lon:39.5666667, dms:`41° 03' 06" N – 039° 34' 00" E` }
+      ]
+    }
+  ];
+
+  // --- I18N ---
+  const I18N = {
+    en: {
+      title: "Trabzon Port – Anchorage Areas",
+      sub: "Anchorage areas are drawn as real polygons. Port boundary limits are shown as vertical (true-north) lines. Pilot point is marked.",
+      langLabel: "Language",
+      fitAll: "🔎 Show All",
+      panelTitle: "Layers & Quick Actions",
+      panelNote: "Click a polygon/marker on the map to see details. Use Focus to zoom.",
+      tip: "Tip: Boundary lines are drawn as north–south lines through the given boundary points.",
+      footerText: "This page is for informational purposes only. For navigation safety and official procedures, refer to official publications.",
+      contactLabel: "Contact Harbour Master",
+      focus: "Focus",
+      openMaps: "Google Maps",
+      layerAreas: "Anchorage Areas",
+      layerPilot: "Pilot Point",
+      layerAdmin: "Port Boundary Lines",
+      area1: "Anchorage Area No.1",
+      area2: "Anchorage Area No.2",
+      area3: "Anchorage Area No.3",
+      pilot: "Pilot Boarding/Disembarking",
+      adminA: "Boundary Point (Yanbolu Stream)",
+      adminB: "Boundary Point (Işıklı Cape)",
+      corners: "Corners"
+    },
+    tr: {
+      title: "Trabzon Bölge Limanı – Demirleme Sahaları",
+      sub: "Demirleme sahaları poligon olarak çizilmiştir. Liman sınırları hakiki kuzey istikametinde (dikine) çizgi olarak gösterilmiştir. Kılavuz kaptan noktası işaretlidir.",
+      langLabel: "Dil",
+      fitAll: "🔎 Hepsini Göster",
+      panelTitle: "Katmanlar ve Hızlı İşlemler",
+      panelNote: "Harita üzerinde poligon/noktaya tıklayarak detayları görebilirsiniz. “Odaklan” ile yakınlaştırın.",
+      tip: "İpucu: Sınır çizgileri, verilen sınır noktalarından geçen kuzey–güney doğrultulu çizgi olarak çizilmiştir.",
+      footerText: "Bu sayfa bilgilendirme amaçlıdır. Seyir emniyeti ve resmi uygulamalar için ilgili resmi yayınlar esas alınmalıdır.",
+      contactLabel: "Liman Başkanlığı İletişim",
+      focus: "Odaklan",
+      openMaps: "Google Maps",
+      layerAreas: "Demirleme Sahaları",
+      layerPilot: "Kılavuz Noktası",
+      layerAdmin: "Liman Sınır Çizgileri",
+      area1: "1 Nolu Demirleme Sahası",
+      area2: "2 Nolu Demirleme Sahası",
+      area3: "3 Nolu Demirleme Sahası",
+      pilot: "Kılavuz Kaptan Alma/Bırakma",
+      adminA: "Sınır Noktası (Yanbolu Deresi)",
+      adminB: "Sınır Noktası (Işıklı Burnu)",
+      corners: "Köşeler"
+    },
+    ru: {
+      title: "Порт Трабзон – Районы якорной стоянки",
+      sub: "Районы якорной стоянки показаны реальными полигонами. Границы порта показаны вертикальными линиями (истинный север). Точка лоцмана отмечена.",
+      langLabel: "Язык",
+      fitAll: "🔎 Показать всё",
+      panelTitle: "Слои и быстрые действия",
+      panelNote: "Нажмите на полигон/маркер на карте, чтобы увидеть детали. Используйте «Фокус» для приближения.",
+      tip: "Совет: Линии границы нарисованы как линии север–юг, проходящие через указанные точки.",
+      footerText: "Данная страница носит информационный характер. Для безопасности судоходства и официальных процедур используйте официальные публикации.",
+      contactLabel: "Связь с капитанией порта",
+      focus: "Фокус",
+      openMaps: "Google Maps",
+      layerAreas: "Районы стоянки",
+      layerPilot: "Точка лоцмана",
+      layerAdmin: "Линии границы порта",
+      area1: "Район №1",
+      area2: "Район №2",
+      area3: "Район №3",
+      pilot: "Лоцман: посадка/высадка",
+      adminA: "Точка границы (Янболу)",
+      adminB: "Точка границы (мыс Ишыклы)",
+      corners: "Углы"
+    }
+  };
+
+  function mapsLink(lat, lon){
+    return `https://www.google.com/maps?q=${lat.toFixed(7)},${lon.toFixed(7)}`;
+  }
+  function centroid(corners){
+    let lat=0, lon=0;
+    corners.forEach(c=>{ lat += c.lat; lon += c.lon; });
+    return { lat: lat/corners.length, lon: lon/corners.length };
+  }
+
+  // --- MAP ---
+  const map = L.map("map", { zoomControl: true });
+
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19,
+    attribution: '&copy; OpenStreetMap contributors'
+  }).addTo(map);
+
+  // Layer groups
+  const layerAreas = L.layerGroup().addTo(map);
+  const layerPilot = L.layerGroup().addTo(map);
+  const layerAdmin = L.layerGroup().addTo(map);
+
+  const polys = new Map(); // id -> polygon
+  let pilotMarker, adminLineA, adminLineB, adminPointA, adminPointB;
+  let layerControl;
+
+  function buildLayers(){
+    layerAreas.clearLayers();
+    layerPilot.clearLayers();
+    layerAdmin.clearLayers();
+    polys.clear();
+
+    const t = I18N[lang];
+
+    // --- Pilot marker ---
+    pilotMarker = L.marker([pilot.lat, pilot.lon], { title: t.pilot }).addTo(layerPilot);
+    pilotMarker.bindPopup(`
+      <b>${t.pilot}</b><br/>
+      <span>${pilot.dms}</span><br/>
+      <code>${pilot.lat.toFixed(7)}, ${pilot.lon.toFixed(7)}</code><br/>
+      <a href="${mapsLink(pilot.lat,pilot.lon)}" target="_blank" rel="noopener">${t.openMaps}</a>
+    `);
+
+    // --- Anchorage polygons ---
+    areas.forEach(a=>{
+      const coords = a.corners.map(c => [c.lat, c.lon]);
+      const poly = L.polygon(coords, { weight: 2, fillOpacity: 0.25 }).addTo(layerAreas);
+      polys.set(a.id, poly);
+
+      const c = centroid(a.corners);
+      const cornersHtml = a.corners.map((c2,i)=>`
+        ${i+1}) ${c2.dms}<br/><code>${c2.lat.toFixed(7)}, ${c2.lon.toFixed(7)}</code>
+      `).join("<br/><br/>");
+
+      poly.bindPopup(`
+        <b>${t[a.nameKey]}</b><br/>
+        <span class="muted">${t.corners}:</span><br/><br/>
+        ${cornersHtml}<br/><br/>
+        <a href="${mapsLink(c.lat,c.lon)}" target="_blank" rel="noopener">${t.openMaps}</a>
+      `);
+    });
+
+    // --- Port boundary "vertical" lines (true-north direction) ---
+    // We'll draw a north-south line segment through each boundary point across the map's operational latitude span.
+    // Choose a span that comfortably covers all polygons + points.
+    const latMin = 40.85;
+    const latMax = 41.22;
+
+    const boundaryLineStyle = { weight: 2, dashArray: "6 6" };
+
+    adminLineA = L.polyline([[latMin, adminA.lon], [latMax, adminA.lon]], boundaryLineStyle).addTo(layerAdmin);
+    adminLineB = L.polyline([[latMin, adminB.lon], [latMax, adminB.lon]], boundaryLineStyle).addTo(layerAdmin);
+
+    // Mark the boundary points too (helpful visually)
+    adminPointA = L.circleMarker([adminA.lat, adminA.lon], { radius: 5, weight: 2, fillOpacity: 0.7 }).addTo(layerAdmin);
+    adminPointB = L.circleMarker([adminB.lat, adminB.lon], { radius: 5, weight: 2, fillOpacity: 0.7 }).addTo(layerAdmin);
+
+    adminPointA.bindPopup(`
+      <b>${t.adminA}</b><br/>
+      <span>${adminA.dms}</span><br/>
+      <code>${adminA.lat.toFixed(7)}, ${adminA.lon.toFixed(7)}</code><br/>
+      <a href="${mapsLink(adminA.lat,adminA.lon)}" target="_blank" rel="noopener">${t.openMaps}</a>
+    `);
+    adminPointB.bindPopup(`
+      <b>${t.adminB}</b><br/>
+      <span>${adminB.dms}</span><br/>
+      <code>${adminB.lat.toFixed(7)}, ${adminB.lon.toFixed(7)}</code><br/>
+      <a href="${mapsLink(adminB.lat,adminB.lon)}" target="_blank" rel="noopener">${t.openMaps}</a>
+    `);
+
+    adminLineA.bindPopup(`<b>${t.layerAdmin}</b><br/>${t.adminA}`);
+    adminLineB.bindPopup(`<b>${t.layerAdmin}</b><br/>${t.adminB}`);
+
+    // Layer control (recreate to update i18n labels)
+    if(layerControl) layerControl.remove();
+    layerControl = L.control.layers(
+      null,
+      {
+        [t.layerAreas]: layerAreas,
+        [t.layerPilot]: layerPilot,
+        [t.layerAdmin]: layerAdmin
+      },
+      { collapsed: false }
+    ).addTo(map);
+  }
+
+  function fitAll(){
+    const latlngs = [];
+
+    // polygons
+    areas.forEach(a => a.corners.forEach(c => latlngs.push([c.lat, c.lon])));
+    // pilot
+    latlngs.push([pilot.lat, pilot.lon]);
+    // boundary points + a bit of their north line endpoints
+    latlngs.push([adminA.lat, adminA.lon], [adminB.lat, adminB.lon]);
+    latlngs.push([40.85, adminA.lon], [41.22, adminA.lon], [40.85, adminB.lon], [41.22, adminB.lon]);
+
+    const bounds = L.latLngBounds(latlngs);
+    map.fitBounds(bounds.pad(0.12));
+  }
+
+  function renderList(){
+    const t = I18N[lang];
+    const list = document.getElementById("list");
+    list.innerHTML = "";
+
+    // Areas
+    areas.forEach(a=>{
+      const c = centroid(a.corners);
+      const div = document.createElement("div");
+      div.className = "item";
+      div.innerHTML = `
+        <div class="itemTop">
+          <div>
+            <b>${t[a.nameKey]}</b>
+            <span class="pill">${c.lat.toFixed(5)}, ${c.lon.toFixed(5)}</span>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btnlink" data-focus="${a.id}">🎯 ${t.focus}</button>
+            <a class="btnlink" target="_blank" rel="noopener" href="${mapsLink(c.lat,c.lon)}">🗺️ ${t.openMaps}</a>
+          </div>
+        </div>
+        <div class="muted small" style="margin-top:8px;">${t.corners}: ${a.corners.length}</div>
+      `;
+      list.appendChild(div);
+    });
+
+    // Pilot
+    {
+      const div = document.createElement("div");
+      div.className = "item";
+      div.innerHTML = `
+        <div class="itemTop">
+          <div>
+            <b>${t.pilot}</b>
+            <span class="pill">${pilot.lat.toFixed(5)}, ${pilot.lon.toFixed(5)}</span>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btnlink" data-pilot="1">📍 ${t.focus}</button>
+            <a class="btnlink" target="_blank" rel="noopener" href="${mapsLink(pilot.lat,pilot.lon)}">🗺️ ${t.openMaps}</a>
+          </div>
+        </div>
+        <div class="muted small" style="margin-top:8px;"><code>${pilot.dms}</code></div>
+      `;
+      list.appendChild(div);
+    }
+
+    // Bind buttons
+    list.querySelectorAll("button[data-focus]").forEach(btn=>{
+      btn.addEventListener("click", ()=>{
+        const id = btn.getAttribute("data-focus");
+        const poly = polys.get(id);
+        if(!poly) return;
+        map.fitBounds(poly.getBounds().pad(0.2));
+        poly.openPopup();
+      });
+    });
+    const pilotBtn = list.querySelector("button[data-pilot]");
+    if(pilotBtn){
+      pilotBtn.addEventListener("click", ()=>{
+        map.setView([pilot.lat, pilot.lon], 13);
+        pilotMarker.openPopup();
+      });
+    }
+  }
+
+  function applyLang(){
+    const t = I18N[lang];
+    document.getElementById("t_title").textContent = t.title;
+    document.getElementById("t_sub").textContent = t.sub;
+    document.getElementById("t_langLabel").textContent = t.langLabel;
+    document.getElementById("fitAllBtn").textContent = t.fitAll;
+    document.getElementById("t_panelTitle").textContent = t.panelTitle;
+    document.getElementById("t_panelNote").textContent = t.panelNote;
+    document.getElementById("t_tip").textContent = t.tip;
+    document.getElementById("t_footer_text").textContent = t.footerText;
+    document.getElementById("t_contact_label").textContent = t.contactLabel;
+
+    buildLayers();
+    renderList();
+  }
+
+  // Init
+  buildLayers();
+  fitAll();
+  renderList();
+  applyLang();
+
+  // Controls
+  document.getElementById("fitAllBtn").addEventListener("click", fitAll);
+  document.getElementById("langSel").addEventListener("change", (e)=>{
+    lang = e.target.value;
+    applyLang();
+  });
+</script>
+</body>
+</html>
